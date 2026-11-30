@@ -2,7 +2,7 @@
 
 Nim driver for **HD44780 character LCDs** (1602, 1604, 2004 …) connected through a **PCF8574 I2C backpack**, for the Raspberry Pi Pico (RP2040 / RP2350) with [picostdlib](https://github.com/Martinix75/picostdlib).
 
-Version **2.0.1**. Tested with Nim 1.6.14, 2.2.8 and 2.4.2.
+Version **2.0.2**. Tested with Nim 1.6.14, 2.2.8 and 2.4.2.
 
 ---
 
