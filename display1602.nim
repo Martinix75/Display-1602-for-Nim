@@ -1,36 +1,63 @@
 #[
-Driver for display type 1604 (HD44780+connected via PCF8574 on I2C) write in Nim.
-This is a port of https://github.com/Seeed-Studio/Grove_LCD_RGB_Backlight
-The MIT License (MIT)
-Copyright (c) 2022 Martin Andrea (Martinix75)
-testet with Nim 1.6.6
+  display1602.nim - Native Nim driver for HD44780 character LCDs (I2C)
+  ====================================================================
+
+  Description:
+    Driver for HD44780 (and compatible) alphanumeric character LCDs
+    connected through a PCF8574 / PCF8574A I2C I/O expander backpack,
+    using the controller in 4-bit mode.
+    Supports 1 to 4 line displays up to 40 columns (1602, 1604, 2004),
+    cursor positioning, characters and strings, centered text,
+    blocking scroll animations, up to 8 custom characters (CGRAM),
+    display on/off, cursor show/hide/blink and backlight control.
+    Multiple displays can be driven at once (one Lcd object each).
+
+  Target:     Raspberry Pi Pico / Pico 2 (RP2040 / RP2350)
+  Depends:    picostdlib  (https://github.com/Martinix75/picostdlib)
+  Bus:        I2C, address 0x27 (PCF8574) or 0x3F (PCF8574A)
+  Datasheet:  HD44780: https://www.sparkfun.com/datasheets/LCD/HD44780.pdf
+              PCF8574: https://www.ti.com/lit/ds/symlink/pcf8574.pdf
+
+  Version:    2.0.2
+  Tested:     Nim 1.6.14, 2.2.8, 2.4.2, picostdlib, RP2040,
+              16x2 and 4-line displays
+  Author:     Martin Andrea (Martinix75)
+  Credits:    derived from python_lcd by Dave Hylands (MIT)
+              https://github.com/dhylands/python_lcd
+
+  SPDX-License-Identifier: MIT
+
+  The MIT License (MIT)
+  Copyright (c) 2022-2026 Martin Andrea (Martinix75)
+
+  Permission is hereby granted, free of charge, to any person obtaining
+  a copy of this software and associated documentation files (the
+  "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies of the Software, and to
+  permit persons to whom the Software is furnished to do so, subject to
+  the following conditions:
+
+  The above copyright notice and this permission notice shall be
+  included in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+  EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+  CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+  SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ]#
-#[ ===== LEGENDA MODIFICHE =====
-   codice nuovo      # [+]   -> riga AGGIUNTA
-   # [~] codice vecchio      -> riga MODIFICATA: versione vecchia (commentata)
-   codice nuovo      # [~]   -> riga MODIFICATA: versione nuova (subito sotto la vecchia)
-   # [-] codice vecchio      -> riga TOLTA (lasciata commentata)
-   # >>> MOD n: perche'  ... # <<< MOD n   -> inizio/fine di ogni gruppo di modifiche
-]#
-## This module offers you methods to simply manage the SSD1602 display
-## (HHD44780) via the I2C connection (with PCF8574 module).
-# >>> MOD 1: toSeq e round non servono piu', serve repeat per lcdCross
-# [-] from sequtils import toSeq
-# [-] from math import round
+
 from strutils import repeat  # [+]
-# <<< MOD 1
-#import picostdlib/[stdio, time]
 import picostdlib
 import picostdlib/hardware/[i2c, gpio]
 import picostdlib/pico/[time, stdio]
 
 
 const
-  # >>> MOD 0: versione
-  # [~] disp1602Ver* = "2.0.0" #not moor REF.
-  disp1602Ver* = "2.0.1" #not moor REF.  # [~]
-  # <<< MOD 0
-
+  disp1602Ver* = "2.0.2" #not moor REF.  # [~]
   lcdClr = 0x01
   lcdHome = 0x02
   lcdEntryMode = 0x04
@@ -55,16 +82,6 @@ const
   lcdMaskE = 0x04
   lcdMaskRs = 0x01
   lcdMaskRw = 0x02
-# >>> MOD 2: stato globale eliminato -> la retroilluminazione diventa un campo di Lcd
-#            (blen e lcdBackLight erano doppioni e condivisi tra piu' display;
-#             impiledNewLine e fd non erano usati)
-# [-] var
-# [-]   lcdBackLight:uint8 = 0x01
-# [-]   blen: uint8 = 1 #1 = lcd on 0=off
-# [-]   impiledNewLine = 0
-# [-]   fd: uint8
-# <<< MOD 2
-
 
 type
   Lcd* =  object #ver 2.0.0 not more ref.
@@ -85,7 +102,6 @@ proc lcdFormatStr(self: Lcd, strg: string, dir: bool): string
 proc lcdShiftSx(self: var Lcd, strg: string, speed: uint16, dir: bool, cross=false, effect: uint8)
 proc lcdShiftDx(self: var Lcd, strg: string, speed: uint16, dir: bool, cross=false, effect: uint8)
 proc lcdCross(self: Lcd, strg: string, dir: bool, effect: uint8=0): string
-# [-] proc toString(self: Lcd, seqx: seq[char]): string   # MOD 9: non serve piu'
 proc makeArray[T](charmap: array[0..7, T]): array[0..7, uint8]
 proc addHead(strg: string, chr: char): string
 
@@ -102,37 +118,25 @@ proc shiftString*(self: var Lcd, strg: string, speed: uint16=400, dir=true, cros
 proc customChar*[T](self: var Lcd, location: uint8, charmap: array[0..7, T])
 proc displayOn*(self: Lcd)
 proc displayOff*(self: Lcd)
-# >>> MOD 2: ora modificano lo stato dell'oggetto -> var
-# [~] proc backLightOn*(self: Lcd)
-proc backLightOn*(self: var Lcd)  # [~]
-# [~] proc backLightOff*(self: Lcd)
+proc backLightOn*(self: var Lcd)  # [~])
 proc backLightOff*(self: var Lcd)  # [~]
-# <<< MOD 2
 proc hideCursor*(self: Lcd)
 
 #---------- private procedures ----------
 proc lcdSendByte(self: Lcd, valore: uint8) =
   let addVal = valore.unsafeAddr
   let lenn = csize_t(1)#valore.len*seizeof(valore))
-  # >>> MOD 3: nostop deve essere false, altrimenti non c'e' mai lo STOP e il bus I2C non viene rilasciato
-  # [~] discard writeBlocking(self.i2c, self.lcdAdd.I2CAddress, addVal, lenn, true)
   discard writeBlocking(self.i2c, self.lcdAdd.I2CAddress, addVal, lenn, false)  # [~]
-  # <<< MOD 3
 
 proc lcdWriteWord(self: Lcd, command: uint8) =
   var temp = command
-  # >>> MOD 2: usa lo stato dell'oggetto invece della globale blen
-  # [~] if blen == 1:
   if self.backLight:  # [~]
-  # <<< MOD 2
     temp = temp or 0x08
   else:
     temp = temp and 0xf7
   #print("WriteWord: " & $temp & '\n')
   self.lcdSendByte(temp)
 
-# >>> MOD 4: nuova proc: invia un byte (comando o dato) come 2 nibble in UNA sola
-#            transazione I2C (prima erano 4 transazioni separate: ~3 volte piu' lento)
 proc lcdSendNibbles(self: Lcd, value: uint8, rs: bool) =  # [+]
   var base: uint8 = 0  # [+]
   if rs: base = base or lcdMaskRs  # [+]
@@ -141,7 +145,6 @@ proc lcdSendNibbles(self: Lcd, value: uint8, rs: bool) =  # [+]
   let lo = base or ((value and 0x0f) shl lcdShiftData)  # [+]
   var buf = [hi or lcdMaskE, hi, lo or lcdMaskE, lo]  # [+]
   discard writeBlocking(self.i2c, self.lcdAdd.I2CAddress, buf[0].addr, csize_t(buf.len), false)  # [+]
-# <<< MOD 4
 
 proc lcdSendCommandInit(self: Lcd, comm: uint8) = #ok tramette correto l'init!!
   var buf: uint8
@@ -155,50 +158,18 @@ proc lcdSendCommandInit(self: Lcd, comm: uint8) = #ok tramette correto l'init!!
   #print("CommandIni2: " & $buf & '\n')
 
 proc lcdSendCommand(self: Lcd, comm: uint8) =  #ok funziona!!!
-  # >>> MOD 4: stessa sequenza di prima, ma in un'unica transazione (vedi lcdSendNibbles)
-  # [-] var buf = ((lcdBackLight shl lcdShiftBackLight) or (((comm shr 0x04) and 0x0f) shl lcdShiftData))
-  # [-] self.lcdWriteWord(buf or lcdMaskE)
-  # [-] #print("Command1: " & $(buf or lcdMaskE) & '\n')
-  # [-] self.lcdWriteWord(buf)
-  # [-] #print("Command2: " & $buf & '\n')
-  # [-] buf = ((lcdBackLight shl lcdShiftBackLight) or (( comm and 0x0f) shl lcdShiftData))
-  # [-] self.lcdWriteWord(buf or lcdMaskE)
-  # [-] #print("Command3: " & $(buf or lcdMaskE) & '\n')
-  # [-] self.lcdWriteWord(buf)
-  # [-] #print("Command4: " & $buf & '\n')
   self.lcdSendNibbles(comm, rs = false)  # [+]
-  # <<< MOD 4
   if comm <= 3:
     sleepMs(5)
 
 proc lcdWriteData(self: Lcd, data: uint8) =
-  # >>> MOD 4: come sopra
-  # [-] var buf = (lcdMaskRs or (lcdBackLight shl lcdShiftBackLight) or (((data shr 0x04) and 0x0f) shl lcdShiftData))
-  # [-] self.lcdWriteWord(buf or lcdMaskE)
-  # [-] self.lcdWriteWord(buf)
-  # [-] buf = (lcdMaskRs or (lcdBackLight shl lcdShiftBackLight) or ((data and 0x0f) shl lcdShiftData))
-  # [-] self.lcdWriteWord(buf or lcdMaskE)
-  # [-] self.lcdWriteWord(buf)
   self.lcdSendNibbles(data, rs = true)  # [+]
-  # <<< MOD 4
 
 proc makeArray[T](charmap: array[0..7, T]): array[0..7, uint8] =
   for index in countup(0,7):
     result[index] = uint8(charmap[index])
 
 proc lcdFormatStr(self: Lcd, strg: string, dir: bool): string = #controlla la lunghezza delal stringa
-  # >>> MOD 9: chars.delete(len(strg)) era fuori indice (IndexDefect con Nim 2.x),
-  #            e uint8(len) si tronca con stringhe > 255. Ora semplice slicing.
-  # [-] var chars = toSeq(strg)
-  # [-] var lenseq = uint8(len(chars))
-  # [-] if lenseq > self.numColum:
-  # [-]   while lenseq > self.numColum:
-  # [-]     if dir == false:
-  # [-]       chars.delete(len(strg))
-  # [-]     else:
-  # [-]       chars.delete(0)
-  # [-]     lenseq = uint8(len(chars))
-  # [-] result = self.toString(chars)
   let n = int(self.numColum)  # [+]
   if strg.len <= n:  # [+]
     result = strg  # [+]
@@ -206,13 +177,6 @@ proc lcdFormatStr(self: Lcd, strg: string, dir: bool): string = #controlla la lu
     result = strg[0 ..< n]            # entra da sinistra: si tiene la testa  # [+]
   else:  # [+]
     result = strg[strg.len - n .. ^1] # entra da destra: si tiene la coda  # [+]
-  # <<< MOD 9
-
-# >>> MOD 9: non serve piu' (le string Nim si manipolano direttamente)
-# [-] proc toString(self: Lcd, seqx: seq[char]): string = #convert seq in to string
-# [-]   for j in seqx:
-# [-]     result.add(j)
-# <<< MOD 9
 
 proc addHead(strg: string, chr: char): string =
   result.add(chr & strg)
@@ -247,22 +211,12 @@ proc lcdShiftDx(self: var Lcd, strg: string, speed: uint16, dir: bool, cross=fal
     sleepMs(speed)
 
 proc lcdCross(self: Lcd, strg: string, dir : bool, effect: uint8): string =
-  # >>> MOD 10: con effect=1 e stringa >= numColum, (numColum-1)-lenstrg andava in underflow
-  #             (uint8 -> 255): ~256 spazi aggiunti, animazione lunghissima.
-  # [-] let lenstrg: uint8 = uint8(len(strg))
-  # [~] var addSpace: uint8
   var addSpace = 0  # [~]
   if effect == 0:
-    # [~] addSpace = self.numColum - 1
     addSpace = int(self.numColum)                    # la stringa esce del tutto  # [~]
   elif effect == 1:
-    # [~] addSpace = (self.numColum - 1) - lenstrg
     addSpace = max(0, int(self.numColum) - strg.len) # si ferma sul bordo opposto  # [~]
-  # [~] var buildString: string
-  # [~] for _ in countup(uint8(0), addSpace):
-  # [~]   buildString.add(' ')
   let buildString = repeat(' ', addSpace)  # [~]
-  # <<< MOD 10
   if dir == true:
     result = strg & buildString
   else:
@@ -282,20 +236,13 @@ proc initDisplay(self: var Lcd) =
     self.numLines = 4
   if self.numColum > 40:
     self.numColum = 40
-  # >>> MOD 5: Function Set completo (4 bit, numero righe). Mancava: il modo 2 righe
-  #            dipendeva da cosa leggono i pin DB0-DB3 scollegati durante l'init.
   var funcSet: uint8 = lcdFunction  # [+]
   if self.numLines > 1:  # [+]
     funcSet = funcSet or lcdFunction2Lines  # [+]
   self.lcdSendCommand(funcSet)  # [+]
-  # <<< MOD 5
   self.cursorX = 0
   self.cursorY = 0
-  # >>> MOD 2: niente piu' globali
-  # [-] impiledNewLine = 0
-  # [~] lcdBackLight = 1
   self.backLight = true  # [~]
-  # <<< MOD 2
   self.displayOff()
   self.backLightOn
   self.clear()
@@ -312,19 +259,12 @@ proc moveTo*(self: var Lcd, columx, rowx: uint8) =
   ## **Parameters:**
   ## - *columx* = position colum cursor.
   ## - *rowx* = position row cursor.
-  # >>> MOD 6: limiti di sicurezza (fuori range si scriveva in zone di DDRAM sbagliate)
-  # [~] self.cursorX = columx
   self.cursorX = min(columx, self.numColum - 1)  # [~]
-  # [~] self.cursorY = rowx
   self.cursorY = min(rowx, self.numLines - 1)  # [~]
-  # <<< MOD 6
   var addrx = self.cursorX and 0x3f
   if (self.cursorY and 0x01) == uint8(1):
     addrx = addrx + 0x40
-  # >>> MOD 6: (y and 0x02) vale 0 o 2, mai 1 -> le righe 2 e 3 finivano sulle righe 0 e 1
-  # [~] if (self.cursorY and 0x02) == uint8(1):
   if (self.cursorY and 0x02) != 0:  # [~]
-  # <<< MOD 6
     addrx = addrx + self.numColum
   self.lcdSendCommand(lcdDdRam or addrx)
 
@@ -336,16 +276,9 @@ proc putChar*(self: var Lcd, charx: char) = #prints a single character
     self.putChar('#')
   ## **Parameters:**
   ## - *charx* = ascii char.
-  # >>> MOD 7: oltre l'ultima colonna il carattere viene scartato (prima sovrascriveva
-  #            sempre l'ultima colonna). Niente moveTo dopo ogni carattere: l'HD44780
-  #            incrementa l'indirizzo da solo (meta' del traffico I2C).
   if self.cursorX < self.numColum:  # [+]
     self.lcdWriteData(uint8(ord(charx)))  # (solo rientrata sotto l'if)
     self.cursorX = self.cursorX + 1       # (solo rientrata sotto l'if)
-  # [-] if self.cursorX > self.numColum - 1:
-  # [-]   self.cursorX = self.numColum - 1
-  # [-] self.moveTo(columx = self.cursorX, rowx = self.cursorY)
-  # <<< MOD 7
 
 proc shiftChar*(self: var Lcd, charx: char, speed: uint16=400, dir=true) = #move the single character on the line
   ##  and move the single ASCII character on the display
@@ -356,25 +289,6 @@ proc shiftChar*(self: var Lcd, charx: char, speed: uint16=400, dir=true) = #move
   ## **Parameters:**
   ## - *charx* = ascii char
   ## - *speed* = display crossing speed, dir =
-  # >>> MOD 8: colonne fisse a 16 (17 passi: la colonna 16 su un 1604 e' il 1o carattere
-  #            della riga 2/3) e con dir=false cursorX andava in underflow (0-1 = 255).
-  # [-] if dir == true:
-  # [-]   for _ in countup(0, 16):
-  # [-]     self.lcdWriteData(uint8(ord(charx)))
-  # [-]     sleepMs(speed)
-  # [-]     self.moveTo(columx = self.cursorX, rowx = self.cursorY)
-  # [-]     self.lcdWriteData(uint8(ord(' ')))
-  # [-]     self.cursorX = self.cursorX + 1
-  # [-]     self.moveTo(columx = self.cursorX, rowx = self.cursorY)
-  # [-] else:
-  # [-]   self.moveTo(columx = 16, rowx = self.cursorY)
-  # [-]   for _ in countdown(16, 0):
-  # [-]     self.lcdWriteData(uint8(ord(charx)))
-  # [-]     sleepMs(speed)
-  # [-]     self.moveTo(columx = self.cursorX, rowx = self.cursorY)
-  # [-]     self.lcdWriteData(uint8(ord(' ')))
-  # [-]     self.cursorX = self.cursorX - 1
-  # [-]     self.moveTo(columx = self.cursorX, rowx = self.cursorY)
   let row = self.cursorY  # [+]
   let last = int(self.numColum) - 1  # [+]
   if dir == true: # da cursorX attuale verso destra  # [+]
@@ -392,7 +306,6 @@ proc shiftChar*(self: var Lcd, charx: char, speed: uint16=400, dir=true) = #move
       self.moveTo(uint8(x), row)  # [+]
       self.lcdWriteData(uint8(ord(' ')))  # [+]
   self.moveTo(self.cursorX, row) # riallinea il cursore hardware  # [+]
-  # <<< MOD 8
 
 proc putString*(self: var Lcd, strg: string) = #print the string on the display
   ## Write  string ASCII character from the position indicated with moveTo()
@@ -403,16 +316,11 @@ proc putString*(self: var Lcd, strg: string) = #print the string on the display
   ##
   ## **Parameters:**
   ## - *strg* = string to write in the display
-  # >>> MOD 11: lunghezza in int (uint8(len) si tronca oltre 255 caratteri)
-  # [-] let lenstrg = uint8(len(strg))
-  # [~] if lenstrg <= self.numColum: # da mettere <= ;intest >
   if len(strg) <= int(self.numColum):  # [~]
-  # <<< MOD 11
     for charx in strg:
       self.putChar(charx)
       #sleepMs(5)
   else:
-    # [-] discard   # MOD 11: istruzione inutile
     self.shiftString(strg)
 
 proc shiftString*(self: var Lcd, strg: string, speed: uint16=400, dir=true, cross=false, effect: uint8=0) =
@@ -438,18 +346,10 @@ proc clearLine*(self: var Lcd) =
   runnableExamples:
     self.moveTo(0,0)
     self.clearLine()
-  # >>> MOD 12: scriveva numColum+1 spazi (il 17esimo cancellava il 1o carattere
-  #             della riga 2/3 su un 1604) e faceva un moveTo per ogni carattere.
-  # [-] var poscurX: uint8 = uint8(0)
-  # [~] self.moveTo(columx = poscurX, rowx = self.cursorY) #moves the cursor to the beginning of the line
   self.moveTo(columx = 0, rowx = self.cursorY) #moves the cursor to the beginning of the line  # [~]
-  # [~] for _ in uint8(0)..self.numColum: #repeat how many columxs there are
   for _ in 1 .. int(self.numColum):            #repeat how many columns there are  # [~]
     self.lcdWriteData(uint8(ord(' '))) #print "empty" character
-    # [-] poscurX = poscurX + uint8(1)
-    # [-] self.moveTo(columx = poscurX, rowx = self.cursorY) #moves the cursor one position
   self.moveTo(columx = 0, rowx = self.cursorY) #cursor back to the beginning of the line  # [+]
-  # <<< MOD 12
 
 proc centerString*(self: var Lcd, strg: string) = #prints the string in the center of the display
   ## Write the string at the center of the display
@@ -459,17 +359,8 @@ proc centerString*(self: var Lcd, strg: string) = #prints the string in the cent
   ##
   ## *Parameters**
   ## - *strg* = string to write in the display.
-  # >>> MOD 13: con stringhe piu' lunghe di numColum+1 posCur andava in underflow
-  #             (uint8 -> ~250). float/round erano inutili (div e' gia' intera).
-  # [-] let numColum = uint8(self.numColum div 2)
-  # [-] let lenStr = uint8(len(strg))
-  # [-] let division = float((lenStr div 2))
-  # [-] let round = uint8(round(division))
-  # [~] let posCur: uint8 = numColum - round
   let posCur = max(0, int(self.numColum div 2) - (len(strg) div 2))  # [~]
-  # [~] self.moveTo(columx = posCur, rowx = self.cursorY)
   self.moveTo(columx = uint8(posCur), rowx = self.cursorY)  # [~]
-  # <<< MOD 13
   self.putString(strg)
 
 proc customChar*[T](self: var Lcd, location: uint8, charmap: array[0..7, T])= #macke custom char
@@ -508,23 +399,15 @@ proc blinkCursorOff*(self: Lcd) =
   ## Show the non-blink cursor
   self.lcdSendCommand(lcdOnCtrl or lcdOnDisplay or lcdOnCursor)
 
-# >>> MOD 2: la retroilluminazione ora resta nello stato scelto
-#            (prima ogni comando successivo la riaccendeva, e Off inviava 1 = bit RS)
-# [~] proc backLightOn*(self: Lcd) =
 proc backLightOn*(self: var Lcd) =  # [~]
   ## Turn on the displays backlighting LED
-  # [~] lcdBackLight = 1
   self.backLight = true  # [~]
   self.lcdSendByte(1 shl lcdShiftBackLight)
 
-# [~] proc backLightOff*(self: Lcd) =
 proc backLightOff*(self: var Lcd) =  # [~]
   ## Turn off the displays backlighting LED
-  # [~] #lcdBackLight = 0
   self.backLight = false  # [~]
-  # [~] self.lcdSendByte(1)
   self.lcdSendByte(0)  # [~]
-# <<< MOD 2
 
 proc clear*(self: var Lcd) =
   ## It cleans the whole display and place the cursor in 0.0
